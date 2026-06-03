@@ -1,0 +1,15 @@
+<nav class="navbar bg-base-200 shadow-sm px-4">
+  <div class="flex-1">
+    <a href="/" class="text-xl font-bold tracking-tight">Inferenzbox</a>
+  </div>
+  <div class="flex-none">
+    <ul class="menu menu-horizontal px-1 gap-1">
+      <li><a href={~p"/market"}>Market</a></li>
+      <li><a href={~p"/scanner"}>Scanner</a></li>
+      <li><a href={~p"/setups"}>Setups</a></li>
+    </ul>
+  </div>
+</nav>
+<.flash kind={:info} flash={@flash} />
+<.flash kind={:error} flash={@flash} />
+{@inner_content}

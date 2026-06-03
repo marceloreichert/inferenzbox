@@ -1,0 +1,99 @@
+<div class="p-6 max-w-2xl">
+  <div class="mb-6">
+    <.link navigate={~p"/setups"} class="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1 mb-4">
+      ← Voltar
+    </.link>
+    <h1 class="text-2xl font-bold text-gray-900">Regras do Setup</h1>
+    <p class="text-sm text-gray-500 mt-1">
+      <span class="font-medium text-gray-700">{@setup.name}</span>
+      · {@setup.candles_count} candles
+    </p>
+  </div>
+
+  <form phx-submit="save">
+    <div class="space-y-4">
+      <div
+        :for={{pos, form} <- @rule_forms}
+        class="bg-white rounded-xl border border-gray-200 p-5"
+      >
+        <h3 class="text-sm font-semibold text-gray-700 mb-4">
+          Candle {pos}
+        </h3>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Posição 1</label>
+            <input
+              type="number"
+              name={"rules[#{pos}][posicao1]"}
+              value={form[:posicao1].value}
+              min="1"
+              max={@setup.candles_count}
+              placeholder="Ex: 1"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            />
+            <p :if={form[:posicao1].errors != []} class="text-xs text-red-500 mt-1">
+              {List.first(form[:posicao1].errors) |> elem(0)}
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Candle 1</label>
+            <input
+              type="text"
+              name={"rules[#{pos}][candle1]"}
+              value={form[:candle1].value}
+              placeholder="Ex: close, open, high, low"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            />
+            <p :if={form[:candle1].errors != []} class="text-xs text-red-500 mt-1">
+              {List.first(form[:candle1].errors) |> elem(0)}
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Posição 2</label>
+            <input
+              type="number"
+              name={"rules[#{pos}][posicao2]"}
+              value={form[:posicao2].value}
+              min="1"
+              max={@setup.candles_count}
+              placeholder="Ex: 2"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            />
+            <p :if={form[:posicao2].errors != []} class="text-xs text-red-500 mt-1">
+              {List.first(form[:posicao2].errors) |> elem(0)}
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Candle 2</label>
+            <input
+              type="text"
+              name={"rules[#{pos}][candle2]"}
+              value={form[:candle2].value}
+              placeholder="Ex: close, open, high, low"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            />
+            <p :if={form[:candle2].errors != []} class="text-xs text-red-500 mt-1">
+              {List.first(form[:candle2].errors) |> elem(0)}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3 mt-6">
+      <button
+        type="submit"
+        class="bg-slate-900 text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-slate-800 transition-colors"
+      >
+        Salvar Regras
+      </button>
+      <.link navigate={~p"/setups"} class="text-sm text-gray-500 hover:text-gray-700 font-medium">
+        Cancelar
+      </.link>
+    </div>
+  </form>
+</div>

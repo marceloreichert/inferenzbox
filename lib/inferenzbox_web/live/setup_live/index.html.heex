@@ -1,0 +1,309 @@
+<div class="flex h-full min-h-screen">
+  <%!-- Painel esquerdo: lista de setups --%>
+  <div class="w-96 border-r border-gray-200 flex flex-col bg-white">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <h2 class="text-base font-semibold text-gray-900">Setups</h2>
+      <.link
+        navigate={~p"/setups/new"}
+        class="text-xs font-medium bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+      >
+        + Novo
+      </.link>
+    </div>
+
+    <div class="flex-1 overflow-y-auto divide-y divide-gray-100">
+      <div :if={@setups == []} class="px-5 py-10 text-center text-sm text-gray-400">
+        Nenhum setup cadastrado.
+      </div>
+
+      <div
+        :for={setup <- @setups}
+        class={[
+          "px-5 py-3 hover:bg-gray-50 transition-colors cursor-pointer",
+          @selected_setup && @selected_setup.id == setup.id && "bg-slate-50 border-l-2 border-slate-900"
+        ]}
+      >
+        <.link patch={~p"/setups/#{setup.id}/rules"} class="block">
+          <p class="text-sm font-medium text-gray-900">{setup.name}</p>
+          <p class="text-xs text-gray-500 mt-0.5">{setup.candles_count} candles</p>
+        </.link>
+
+        <div class="flex items-center gap-3 mt-2">
+          <.link
+            navigate={~p"/setups/#{setup.id}/edit"}
+            class="text-xs text-gray-400 hover:text-slate-700"
+          >
+            Editar
+          </.link>
+          <button
+            phx-click="delete"
+            phx-value-id={setup.id}
+            data-confirm="Excluir este setup e todas as suas regras?"
+            class="text-xs text-red-400 hover:text-red-600"
+          >
+            Excluir
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%!-- Painel direito: regras + visual --%>
+  <div class="flex-1 flex bg-gray-50 overflow-hidden">
+    <%!-- Coluna de regras --%>
+    <div class="flex-1 overflow-y-auto">
+    <div :if={is_nil(@selected_setup)} class="flex items-center justify-center h-full text-gray-400 text-sm">
+      Selecione um setup para ver as regras.
+    </div>
+
+    <div :if={@selected_setup} class="p-6">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Regras — {@selected_setup.name}</h2>
+          <p class="text-xs text-gray-500 mt-0.5">{@selected_setup.candles_count} candles</p>
+        </div>
+        <button
+          phx-click="add_rule"
+          class="text-xs font-medium bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition-colors"
+        >
+          + Adicionar Regra
+        </button>
+      </div>
+
+      <form phx-submit="save_rules">
+        <div class="space-y-3">
+
+          <%!-- Regras existentes --%>
+          <div
+            :for={rule <- @existing_rules}
+            class="bg-white rounded-xl border border-gray-200 px-4 py-3 flex items-center gap-2"
+          >
+            <div class="flex-1 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+              <select
+                name={"existing[#{rule.id}][candle1]"}
+                class="rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option :for={part <- @candle_parts} value={part} selected={rule.candle1 == part}>
+                  {candle_part_label(part)}
+                </option>
+              </select>
+              <span class="text-gray-400 text-xs">do</span>
+              <select
+                name={"existing[#{rule.id}][posicao1]"}
+                class="rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option
+                  :for={n <- 1..@selected_setup.candles_count}
+                  value={n}
+                  selected={rule.posicao1 == n}
+                >
+                  Candle {n}
+                </option>
+              </select>
+              <span class="text-gray-400 text-xs">deve ser</span>
+              <div class="flex items-center gap-0.5">
+                <input
+                  type="number"
+                  name={"existing[#{rule.id}][percentage]"}
+                  value={rule.percentage || 0}
+                  min="0"
+                  max="9999"
+                  class="w-16 rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-center focus:border-slate-500 focus:outline-none"
+                />
+                <span class="text-gray-500 text-xs">%</span>
+              </div>
+              <select
+                name={"existing[#{rule.id}][operator]"}
+                class="rounded-lg border border-gray-200 px-2 py-1.5 text-sm font-medium focus:border-slate-500 focus:outline-none"
+              >
+                <option :for={op <- @operators} value={op} selected={rule.operator == op}>
+                  {operator_label(op)}
+                </option>
+              </select>
+              <select
+                name={"existing[#{rule.id}][candle2]"}
+                class="rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option :for={part <- @candle_parts} value={part} selected={rule.candle2 == part}>
+                  {candle_part_label(part)}
+                </option>
+              </select>
+              <span class="text-gray-400 text-xs">do</span>
+              <select
+                name={"existing[#{rule.id}][posicao2]"}
+                class="rounded-lg border border-gray-200 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option
+                  :for={n <- 1..@selected_setup.candles_count}
+                  value={n}
+                  selected={rule.posicao2 == n}
+                >
+                  Candle {n}
+                </option>
+              </select>
+            </div>
+            <button
+              type="button"
+              phx-click="delete_rule"
+              phx-value-id={rule.id}
+              data-confirm="Excluir esta regra?"
+              class="text-red-400 hover:text-red-600 text-xs shrink-0 ml-2"
+            >
+              Excluir
+            </button>
+          </div>
+
+          <%!-- Novas regras ainda não salvas --%>
+          <div
+            :for={{key, form} <- @new_forms}
+            class="bg-blue-50 rounded-xl border border-blue-200 px-4 py-3 flex items-center gap-2"
+          >
+            <div class="flex-1 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+              <select
+                name={"new[#{key}][candle1]"}
+                class="rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option value="">parte…</option>
+                <option :for={part <- @candle_parts} value={part} selected={form[:candle1].value == part}>
+                  {candle_part_label(part)}
+                </option>
+              </select>
+              <span class="text-gray-400 text-xs">do</span>
+              <select
+                name={"new[#{key}][posicao1]"}
+                class="rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option value="">candle…</option>
+                <option
+                  :for={n <- 1..@selected_setup.candles_count}
+                  value={n}
+                  selected={to_string(form[:posicao1].value) == to_string(n)}
+                >
+                  Candle {n}
+                </option>
+              </select>
+              <span class="text-gray-400 text-xs">deve ser</span>
+              <div class="flex items-center gap-0.5">
+                <input
+                  type="number"
+                  name={"new[#{key}][percentage]"}
+                  value={form[:percentage].value || 0}
+                  min="0"
+                  max="9999"
+                  class="w-16 rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm text-center focus:border-slate-500 focus:outline-none"
+                />
+                <span class="text-gray-500 text-xs">%</span>
+              </div>
+              <select
+                name={"new[#{key}][operator]"}
+                class="rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm font-medium focus:border-slate-500 focus:outline-none"
+              >
+                <option :for={op <- @operators} value={op} selected={form[:operator].value == op}>
+                  {operator_label(op)}
+                </option>
+              </select>
+              <select
+                name={"new[#{key}][candle2]"}
+                class="rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option value="">parte…</option>
+                <option :for={part <- @candle_parts} value={part} selected={form[:candle2].value == part}>
+                  {candle_part_label(part)}
+                </option>
+              </select>
+              <span class="text-gray-400 text-xs">do</span>
+              <select
+                name={"new[#{key}][posicao2]"}
+                class="rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option value="">candle…</option>
+                <option
+                  :for={n <- 1..@selected_setup.candles_count}
+                  value={n}
+                  selected={to_string(form[:posicao2].value) == to_string(n)}
+                >
+                  Candle {n}
+                </option>
+              </select>
+            </div>
+            <button
+              type="button"
+              phx-click="remove_new_rule"
+              phx-value-key={key}
+              class="text-gray-400 hover:text-gray-600 text-xs shrink-0 ml-2"
+            >
+              Remover
+            </button>
+          </div>
+
+          <div :if={@existing_rules == [] && @new_forms == []} class="text-sm text-gray-400 py-6 text-center">
+            Nenhuma regra. Clique em "Adicionar Regra" para começar.
+          </div>
+        </div>
+
+        <div :if={@existing_rules != [] || @new_forms != []} class="mt-4">
+          <button
+            type="submit"
+            data-confirm="Confirma o salvamento das regras?"
+            class="bg-slate-900 text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-slate-800 transition-colors"
+          >
+            Salvar
+          </button>
+        </div>
+      </form>
+    </div>
+    </div>
+
+    <%!-- Coluna visual: representação SVG dos candles --%>
+    <div :if={@selected_setup} class="w-64 shrink-0 border-l border-gray-200 bg-white overflow-y-auto flex flex-col">
+      <div class="px-4 py-4 border-b border-gray-100">
+        <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Representação</p>
+      </div>
+
+      <div class="flex-1 flex flex-col items-center justify-start p-4 gap-4">
+        <%!-- Card de candles --%>
+        <div class="w-full bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+          <div
+            id="candle-chart"
+            phx-hook="VegaChart"
+            phx-update="ignore"
+            data-spec={@chart_spec}
+            class="w-full"
+          ></div>
+          <p class="text-center text-xs font-medium text-gray-700 mt-3">{@selected_setup.name}</p>
+
+          <%!-- Badge por tipo de candle --%>
+          <div class="flex flex-wrap justify-center gap-1 mt-2">
+            <span
+              :for={{type, i} <- Enum.with_index(@selected_setup.candle_types)}
+              class={[
+                "text-xs px-2 py-0.5 rounded-full font-medium",
+                type == "alta"   && "bg-green-100 text-green-700",
+                type == "baixa"  && "bg-red-100 text-red-700",
+                type == "neutro" && "bg-gray-100 text-gray-600"
+              ]}
+            >
+              C{i + 1} {String.capitalize(type)}
+            </span>
+          </div>
+        </div>
+
+        <%!-- Legenda das regras em linguagem natural --%>
+        <div :if={@existing_rules != []} class="w-full">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Condições</p>
+          <ul class="space-y-1.5">
+            <li :for={rule <- @existing_rules} class="text-xs text-gray-600 bg-gray-50 rounded-lg px-3 py-2 leading-snug">
+              <span class="font-medium">{candle_part_label(rule.candle1)}</span>
+              do C{rule.posicao1}
+              <span class="text-gray-400">deve ser</span>
+              <span :if={(rule.percentage || 0) > 0} class="font-semibold text-slate-700">{rule.percentage}%</span>
+              <span class="text-gray-400">{operator_label(rule.operator)}</span>
+              <span class="font-medium">{candle_part_label(rule.candle2)}</span>
+              do C{rule.posicao2}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

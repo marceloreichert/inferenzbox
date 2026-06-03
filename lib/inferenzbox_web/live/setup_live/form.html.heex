@@ -1,0 +1,77 @@
+<div class="p-6 max-w-lg">
+  <div class="mb-6">
+    <.link navigate={~p"/setups"} class="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1 mb-4">
+      ← Voltar
+    </.link>
+    <h1 class="text-2xl font-bold text-gray-900">
+      {if @action == :new, do: "Novo Setup", else: "Editar Setup"}
+    </h1>
+  </div>
+
+  <div class="bg-white rounded-xl border border-gray-200 p-6">
+    <.form for={@form} phx-change="validate" phx-submit="save">
+      <div class="space-y-5">
+        <.input
+          field={@form[:name]}
+          type="text"
+          label="Nome"
+          placeholder="Ex: Inside Bar, Engolfo, Doji..."
+        />
+
+        <.input
+          field={@form[:candles_count]}
+          type="number"
+          label="Quantidade de Candles"
+          min="1"
+          placeholder="Ex: 3"
+        />
+
+        <%!-- Tipo por candle — aparece dinamicamente --%>
+        <div :if={@candles_count > 0} class="space-y-3">
+          <p class="text-sm font-medium text-gray-700">Tipo por Candle</p>
+
+          <div :for={i <- 1..@candles_count} class="space-y-1">
+            <p class="text-xs text-gray-500 font-medium">Candle {i}</p>
+            <div class="flex gap-2">
+              <label
+                :for={type <- @candle_types}
+                class={[
+                  "flex-1 flex items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-2 cursor-pointer text-xs font-medium transition-all",
+                  Enum.at(@form[:candle_types].value || [], i - 1) == type &&
+                    candle_type_active_class(type),
+                  Enum.at(@form[:candle_types].value || [], i - 1) != type &&
+                    "border-gray-200 text-gray-500 hover:border-gray-300"
+                ]}
+              >
+                <input
+                  type="radio"
+                  name={"setup_schema[candle_types][#{i - 1}]"}
+                  value={type}
+                  checked={Enum.at(@form[:candle_types].value || [], i - 1) == type}
+                  class="sr-only"
+                />
+                {candle_type_icon(type)} {candle_type_label(type)}
+              </label>
+            </div>
+          </div>
+
+          <p :for={error <- @form[:candle_types].errors} class="text-xs text-red-600">
+            {translate_error(error)}
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 mt-6 pt-4 border-t border-gray-100">
+        <button
+          type="submit"
+          class="bg-slate-900 text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-slate-800 transition-colors"
+        >
+          {if @action == :new, do: "Criar Setup", else: "Salvar alterações"}
+        </button>
+        <.link navigate={~p"/setups"} class="text-sm text-gray-500 hover:text-gray-700 font-medium">
+          Cancelar
+        </.link>
+      </div>
+    </.form>
+  </div>
+</div>

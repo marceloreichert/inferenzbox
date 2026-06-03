@@ -1,0 +1,150 @@
+<div class="p-6">
+  <%!-- Header --%>
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Scanner de Setups</h1>
+    <p class="text-sm text-gray-500 mt-1">
+      Encontre ocorrências de um setup nos candles históricos de uma ação
+    </p>
+  </div>
+
+  <%!-- Formulário --%>
+  <form phx-submit="scan" class="flex flex-wrap items-end gap-3 mb-6">
+    <div>
+      <label class="block text-xs font-medium text-gray-600 mb-1">Ação</label>
+      <select
+        name="stock_id"
+        required
+        class="rounded-lg border border-gray-300 px-3 py-2 text-sm w-64 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+      >
+        <option value="">Selecione uma ação…</option>
+        <option
+          :for={stock <- @stocks}
+          value={stock.id}
+          selected={@selected_stock && @selected_stock.id == stock.id}
+        >
+          {stock.symbol}{if stock.name, do: " — #{stock.name}", else: ""}
+        </option>
+      </select>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-gray-600 mb-1">Setup</label>
+      <select
+        name="setup_id"
+        required
+        class="rounded-lg border border-gray-300 px-3 py-2 text-sm w-56 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+      >
+        <option value="">Selecione um setup…</option>
+        <option
+          :for={setup <- @setups}
+          value={setup.id}
+          selected={@selected_setup && @selected_setup.id == setup.id}
+        >
+          {setup.name} ({setup.candles_count}c)
+        </option>
+      </select>
+    </div>
+
+    <button
+      type="submit"
+      disabled={@loading}
+      class="bg-slate-900 text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-50"
+    >
+      {if @loading, do: "Buscando…", else: "Buscar"}
+    </button>
+  </form>
+
+  <%!-- Erro --%>
+  <div
+    :if={@error}
+    class="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3"
+  >
+    {@error}
+  </div>
+
+  <%!-- Sem setups cadastrados --%>
+  <div :if={@setups == []} class="text-sm text-gray-500">
+    Nenhum setup cadastrado. <a href={~p"/setups/new"} class="underline text-slate-700">Criar setup</a>.
+  </div>
+
+  <%!-- Sem ações no banco --%>
+  <div :if={@stocks == [] and @setups != []} class="text-sm text-gray-500">
+    Nenhuma ação encontrada no banco. Sincronize os dados primeiro.
+  </div>
+
+  <%!-- Resultado --%>
+  <div :if={@scanned and not @loading}>
+    <%!-- Cabeçalho de resultado --%>
+    <div class="mb-4 flex items-center gap-3">
+      <span class="text-sm font-semibold text-gray-700">
+        {length(@matches)} ocorrência(s)
+      </span>
+      <span :if={@selected_stock} class="text-sm text-gray-500">
+        em <span class="font-medium text-gray-800">{@selected_stock.symbol}</span>
+      </span>
+      <span :if={@selected_setup} class="text-sm text-gray-500">
+        · setup <span class="font-medium text-gray-800">{@selected_setup.name}</span>
+      </span>
+    </div>
+
+    <%!-- Nenhuma ocorrência --%>
+    <div
+      :if={@matches == []}
+      class="bg-gray-50 border border-gray-200 rounded-lg px-4 py-6 text-center text-sm text-gray-500"
+    >
+      Nenhuma ocorrência encontrada para este setup neste papel.
+    </div>
+
+    <%!-- Tabela de ocorrências --%>
+    <div :if={@matches != []} class="overflow-x-auto rounded-xl border border-gray-200">
+      <table class="w-full text-sm whitespace-nowrap">
+        <thead>
+          <tr class="bg-gray-50 border-b border-gray-100">
+            <th class="text-left px-4 py-2 text-xs font-semibold text-gray-500" rowspan="2">
+              Data
+            </th>
+            <th
+              :for={i <- 1..@selected_setup.candles_count}
+              class="text-center px-2 py-1 text-xs font-semibold text-gray-500 border-l border-gray-100"
+              colspan="4"
+            >
+              C{i}
+              <span class="ml-1 text-gray-400 font-normal">
+                ({Enum.at(@selected_setup.candle_types, i - 1, "—")})
+              </span>
+            </th>
+          </tr>
+          <tr class="bg-gray-50 border-b border-gray-200">
+            <%= for _i <- 1..@selected_setup.candles_count do %>
+              <th class="px-2 py-1 text-xs font-medium text-gray-400 border-l border-gray-100">Aber.</th>
+              <th class="px-2 py-1 text-xs font-medium text-gray-400">Máx.</th>
+              <th class="px-2 py-1 text-xs font-medium text-gray-400">Mín.</th>
+              <th class="px-2 py-1 text-xs font-medium text-gray-400">Fech.</th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            :for={match <- Enum.take(@matches, 200)}
+            class="border-b border-gray-50 hover:bg-gray-50"
+          >
+            <td class="px-4 py-2 font-mono text-xs text-gray-600">{match.date}</td>
+            <%= for candle <- match.candles do %>
+              <td class={["px-2 py-2 border-l border-gray-100", candle_class(candle)]}>
+                {candle_symbol(candle)} {format_price(candle.open)}
+              </td>
+              <td class="px-2 py-2 text-gray-600">{format_price(candle.high)}</td>
+              <td class="px-2 py-2 text-gray-600">{format_price(candle.low)}</td>
+              <td class={["px-2 py-2 font-medium", candle_class(candle)]}>
+                {format_price(candle.close)}
+              </td>
+            <% end %>
+          </tr>
+        </tbody>
+      </table>
+      <div :if={length(@matches) > 200} class="text-xs text-gray-400 text-center py-2 border-t border-gray-100">
+        Mostrando as 200 ocorrências mais recentes de {length(@matches)} encontradas.
+      </div>
+    </div>
+  </div>
+</div>
