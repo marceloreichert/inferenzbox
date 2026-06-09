@@ -68,7 +68,11 @@ defmodule Inferenzbox.MixProject do
       {:bandit, "~> 1.5"},
       {:salad_ui, "~> 0.14"},
       {:lucide_icons, "~> 2.0"},
-      {:vega_lite, "~> 0.1.9"}
+      {:vega_lite, "~> 0.1.9"},
+      {:nx, "~> 0.10.0"},
+      {:axon, "~> 0.7.0"},
+      {:exla, "~> 0.10.0"},
+      {:polaris, "~> 0.1"}
     ]
   end
 

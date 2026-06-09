@@ -25,6 +25,8 @@ defmodule InferenzboxWeb.Router do
     live "/setups/new", SetupLive.Form, :new
     live "/setups/:id/edit", SetupLive.Form, :edit
     live "/setups/:id/rules", SetupLive.Index, :rules
+
+    live "/muzero", MuzeroLive.Index, :index
   end
 
   # Other scopes may use custom stacks.

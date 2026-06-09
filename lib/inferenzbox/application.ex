@@ -12,9 +12,7 @@ defmodule Inferenzbox.Application do
       Inferenzbox.Repo,
       {DNSCluster, query: Application.get_env(:inferenzbox, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Inferenzbox.PubSub},
-      # Start a worker by calling: Inferenzbox.Worker.start_link(arg)
-      # {Inferenzbox.Worker, arg},
-      # Start to serve requests, typically the last entry
+      Inferenzbox.Muzero.TrainingServer,
       InferenzboxWeb.Endpoint
     ]
 

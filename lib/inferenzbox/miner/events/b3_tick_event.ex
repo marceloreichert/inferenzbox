@@ -3,7 +3,7 @@ defmodule Inferenzbox.Miner.Events.B3TickEvent do
 
   @behaviour Inferenzbox.Miner.Behaviours.EventBehaviour
 
-  alias Inferenzbox.Queries.{StockQuery, TickerQuery}
+  alias Inferenzbox.Queries.{StockQuery, TickerQuery, TickDataQuery}
 
   @yahoo_url "https://query1.finance.yahoo.com/v8/finance/chart"
   @yahoo_headers [{"user-agent", "Mozilla/5.0"}]
@@ -66,7 +66,7 @@ defmodule Inferenzbox.Miner.Events.B3TickEvent do
   interval: 1m | 5m | 15m | 1h | 1d | 1wk | 1mo
   """
   @spec fetch_candles(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, String.t()}
-  def fetch_candles(ticker, range \\ "3mo", interval \\ "1d") do
+  def fetch_candles(ticker, range \\ "max", interval \\ "1d") do
     symbol = "#{String.upcase(ticker)}.SA"
     url = "#{@yahoo_url}/#{symbol}"
 
@@ -131,7 +131,7 @@ defmodule Inferenzbox.Miner.Events.B3TickEvent do
   Para cada stock busca apenas os dias posteriores ao último já gravado.
   """
   @spec sync_daily_candles(String.t(), keyword()) :: {:ok, integer()} | {:error, String.t()}
-  def sync_daily_candles(range \\ "1y", opts \\ []) do
+  def sync_daily_candles(range \\ "max", opts \\ []) do
     stocks = StockQuery.list(opts)
 
     if stocks == [] do
@@ -181,12 +181,87 @@ defmodule Inferenzbox.Miner.Events.B3TickEvent do
     end
   end
 
+  @doc """
+  Busca candles intraday de um papel e grava em `tick_data`.
+
+  symbol: símbolo sem sufixo .SA (ex: "PETR4")
+  range: 1d | 5d | 7d  (Yahoo limita 1m a 7 dias)
+  interval: 1m | 5m | 15m | 30m | 1h
+  """
+  @spec sync_intraday_ticks(String.t(), String.t(), String.t()) ::
+          {:ok, integer()} | {:error, String.t()}
+  def sync_intraday_ticks(symbol, range \\ "7d", interval \\ "1m") do
+    stocks = StockQuery.list(search: symbol)
+
+    case stocks do
+      [] ->
+        Logger.warning("B3TickEvent: stock #{symbol} não encontrado.")
+        {:ok, 0}
+
+      [stock | _] ->
+        case fetch_candles(symbol, range, interval) do
+          {:ok, %{candles: candles}} ->
+            last_ts = TickDataQuery.last_timestamp(stock.id, interval)
+
+            new_ticks =
+              candles
+              |> Enum.filter(fn c ->
+                ts = parse_naive_datetime(c.date)
+                is_nil(last_ts) or NaiveDateTime.compare(ts, last_ts) == :gt
+              end)
+              |> Enum.map(fn c ->
+                %{
+                  stock_id:  stock.id,
+                  timestamp: parse_naive_datetime(c.date),
+                  interval:  interval,
+                  open:      round_price(c.open),
+                  high:      round_price(c.high),
+                  low:       round_price(c.low),
+                  close:     round_price(c.close),
+                  volume:    c.volume
+                }
+              end)
+
+            if new_ticks != [] do
+              {count, _} = TickDataQuery.upsert_all(new_ticks)
+              Logger.info("B3TickEvent: #{count} ticks intraday (#{interval}) gravados para #{symbol}")
+              {:ok, count}
+            else
+              Logger.info("B3TickEvent: nenhum tick novo para #{symbol} (#{interval})")
+              {:ok, 0}
+            end
+
+          {:error, msg} ->
+            Logger.warning("B3TickEvent intraday: falha em #{symbol} — #{msg}")
+            {:error, msg}
+        end
+    end
+  end
+
+  defp parse_naive_datetime(value) when is_integer(value) do
+    value
+    |> DateTime.from_unix!()
+    |> DateTime.shift_zone!("America/Sao_Paulo")
+    |> DateTime.to_naive()
+    |> NaiveDateTime.truncate(:second)
+  end
+
+  defp parse_naive_datetime(iso) when is_binary(iso) do
+    case NaiveDateTime.from_iso8601(iso) do
+      {:ok, dt} -> dt
+      _ -> Date.from_iso8601!(iso) |> NaiveDateTime.new!(~T[00:00:00])
+    end
+  end
+
   defp round_price(nil), do: nil
   defp round_price(v), do: Float.round(v * 1.0, 2)
 
   # ── Processamento periódico ───────────────────────────────────────────────
 
-  defp do_process, do: sync_daily_candles("1d", search: "PETR")
+  defp do_process do
+    sync_daily_candles("max", search: "PETR")
+    sync_intraday_ticks("PETR4", "7d", "1m")
+  end
 
   # ── HTTP (Yahoo Finance — sem autenticação) ───────────────────────────────
 
